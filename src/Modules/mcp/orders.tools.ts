@@ -41,12 +41,6 @@ export class OrdersTools {
         .string()
         .regex(/^[0-9a-fA-F]{24}$/, 'orderId must be a valid 24-character hexadecimal string'),
     }),
-    outputSchema: z.object({ // schema to validate the output of the tool
-      _id: z.string(),
-      orderNumber: z.string(),
-      status: z.string(),
-      estimatedDelivery: z.string().nullable(),
-    }),
     annotations: { readOnlyHint: true }, // annotations to provide additional information about the tool and used by the MCP AI model to understand how to use the tool
   })
   async find(
