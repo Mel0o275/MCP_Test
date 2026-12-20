@@ -36,7 +36,7 @@ through the MCP Resource orders://mine.
 
 Body
 {
-  "message": "Show my orders"
+  "message": "When will my order 6b22ff2fb2931e7deee9cfa7 arrive?"
 }
 Expected result
 - Chat returns a reply containing the user's orders.
