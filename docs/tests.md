@@ -36,9 +36,21 @@ through the MCP Resource orders://mine.
 
 Body
 {
-  "message": "When will my order 6b22ff2fb2931e7deee9cfa7 arrive?"
+  "message": "Show my orders"
 }
 Expected result
+- Chat returns a reply containing the user's orders.
+- The order created in Test 1 should appear.
+- The response should include its order number, status, and ID when
+  those values are available.
+MCP operation expected: readResource("orders://mine")
+. Test 2: Track an Order by ID
+Purpose: Verify that Chat extracts an order ID from the message and
+calls the MCP Tool track-my-order.
+
+Replace <ORDER_ID> with the actual _id returned by Create Order.
+
+Body
 {
-    "reply": "Your order ORD-9b9b2aca-12ff-46a0-b893-0b5d58198c53 is Pending. Estimated delivery: 2026-12-21T21:14:23.534Z."
+  "message": "When will my order <ORDER_ID> arrive?"
 }
