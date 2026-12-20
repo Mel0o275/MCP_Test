@@ -1,6 +1,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { McpChatClient } from './mcp-chat.client';
+import { GeminiService } from '../gemini/gemini.service';
 
 interface ChatOrder {
   _id?: string;
@@ -12,214 +13,87 @@ interface ChatOrder {
 
 @Injectable()
 export class ChatService {
-  constructor(private readonly mcp: McpChatClient) {}
+  constructor(
+    private readonly mcp: McpChatClient,
+    private readonly gemini: GeminiService,
+  ) {}
 
   async reply(message: string, bearerToken: string) {
-    const normalizedMessage = message.trim().toLowerCase();
-    const words = this.getWords(normalizedMessage);
-
-    if (!normalizedMessage) {
+    if (!message.trim()) {
       return this.createReply('Please enter a message about your orders.');
     }
 
     try {
-      if (this.isListOrdersRequest(words)) {
-        return await this.listOrders(bearerToken);
+      // Step 1: Ask Gemini to understand the user's message
+      const decision = await this.gemini.generateWithTools(message);
+
+      // Step 2: If Gemini returns a normal text response
+      if (!decision.functionCall) {
+        return this.createReply(
+          decision.text ||
+            'I can find a specific orderID to track your order. What would you like to do?',
+        );
       }
 
-      if (this.isTrackOrderRequest(words)) {
-        return await this.handleTrackingRequest(message, bearerToken);
+      const { name, args } = decision.functionCall;
+
+      // Step 3: Allow only the MCP tools supported by this application
+      if (name !== 'find-order' && name !== 'track-my-order') {
+        return this.createReply('I cannot perform this request.');
       }
 
-      if (this.isFindOrderRequest(words)) {
-        return await this.handleFindOrderRequest(message, bearerToken);
+      // Step 4: Extract and validate the order ID
+      const orderId = args?.orderId;
+
+      if (
+        typeof orderId !== 'string' ||
+        !/^[0-9a-fA-F]{24}$/.test(orderId)
+      ) {
+        return this.createReply(
+          'Please provide a valid order ID containing 24 hexadecimal characters.',
+        );
       }
 
-      return this.createReply(
-        'I can track an order, list your orders, or find a specific order. What would you like to do?',
+      // Step 5: Execute the selected MCP tool
+      const order = await this.mcp.callTool<ChatOrder>(
+        name,
+        { orderId },
+        bearerToken,
       );
+
+      // Step 6: Format the result according to the selected tool
+      if (name === 'track-my-order') {
+        return this.trackOrderReply(order, orderId);
+      }
+
+      return this.createReply(this.describeOrder(order));
     } catch (error) {
       return this.handleError(error);
     }
   }
 
-  // Request detection
-
-
-private getWords(message: string): string[] {
-  let cleanedMessage = '';
-
-  for (const char of message.toLowerCase()) {
-    const isLetterOrNumber =
-      (char >= 'a' && char <= 'z') ||
-      (char >= '0' && char <= '9');
-
-    cleanedMessage += isLetterOrNumber ? char : ' ';
-  }
-
-  return cleanedMessage
-    .split(' ')
-    .filter((word) => word.length > 0);
-}
-
-  private hasAnyWord(words: string[], keywords: string[]): boolean {
-    return keywords.some((keyword) => words.includes(keyword));
-  }
-
-  private isListOrdersRequest(words: string[]): boolean {
-    return (
-      this.hasAnyWord(words, ['show', 'list', 'see', 'view']) &&
-      this.hasAnyWord(words, ['my', 'all']) &&
-      this.hasAnyWord(words, ['order', 'orders'])
-    );
-  }
-
-  private isTrackOrderRequest(words: string[]): boolean {
-    return this.hasAnyWord(words, [
-      'track',
-      'tracking',
-      'delivery',
-      'deliver',
-      'arrive',
-      'arrival',
-    ]);
-  }
-
-  private isFindOrderRequest(words: string[]): boolean {
-    return (
-      this.hasAnyWord(words, ['find', 'search', 'look']) &&
-      words.includes('order')
-    );
-  }
-
-  // Scenario 1: List my orders
-
-  private async listOrders(bearerToken: string) {
-    const orders = await this.mcp.readResource<ChatOrder[]>(
-      'orders://mine',
-      bearerToken,
-    );
-
-    if (!Array.isArray(orders) || orders.length === 0) {
-      return this.createReply('You do not have any orders yet.');
-    }
-
-    const orderDetails = orders.map((order) => {
-      return `${order.orderNumber ?? 'Order'} (${order.status ?? 'status unavailable'}) — ID: ${this.getOrderId(order)}`;
-    });
-
-    return this.createReply(`Your orders:\n${orderDetails.join('\n')}`);
-  }
-
-  // Scenario 2: Track my order
-
-  private async handleTrackingRequest(
-    message: string,
-    bearerToken: string,
-  ) {
-    const orderId = this.extractOrderId(message);
-
-    if (orderId) {
-      return this.trackOrder(orderId, bearerToken);
-    }
-
-    return this.trackWithoutId(bearerToken);
-  }
-
-  private async trackWithoutId(bearerToken: string) {
-    const orders = await this.mcp.readResource<ChatOrder[]>(
-      'orders://mine',
-      bearerToken,
-    );
-
-    if (!Array.isArray(orders) || orders.length === 0) {
-      return this.createReply('You do not have any orders to track yet.');
-    }
-
-    if (orders.length > 1) {
-      const choices = orders
-        .map((order) => {
-          return `${order.orderNumber ?? 'Order'} (ID: ${this.getOrderId(order)})`;
-        })
-        .join('; ');
-
-      return this.createReply(
-        `You have multiple orders. Which one should I track? ${choices}`,
-      );
-    }
-
-    const orderId = this.getOrderId(orders[0]);
-
-    if (orderId === 'unavailable') {
-      return this.createReply(
-        'Please provide the order ID you want me to track.',
-      );
-    }
-
-    return this.trackOrder(orderId, bearerToken);
-  }
-
-  private async trackOrder(orderId: string, bearerToken: string) {
-    const order = await this.mcp.callTool<ChatOrder>(
-      'track-my-order',
-      { orderId },
-      bearerToken,
-    );
-
+  private trackOrderReply(order: ChatOrder, orderId: string) {
     const deliveryMessage = order.estimatedDelivery
       ? `Estimated delivery: ${order.estimatedDelivery}.`
       : 'An estimated delivery date is not available yet.';
 
     return this.createReply(
-      `Your order ${order.orderNumber ?? orderId} is ${order.status ?? 'being processed'}. ${deliveryMessage}`,
+      `Your order ${order.orderNumber ?? orderId} is ${
+        order.status ?? 'being processed'
+      }. ${deliveryMessage}`,
     );
-  }
-
-  // Scenario 3: Find a specific order
-
-  private async handleFindOrderRequest(
-    message: string,
-    bearerToken: string,
-  ) {
-    const orderId = this.extractOrderId(message);
-
-    if (!orderId) {
-      return this.createReply(
-        'Please provide the order ID you want me to find.',
-      );
-    }
-
-    const order = await this.mcp.callTool<ChatOrder>(
-      'find-order',
-      { orderId },
-      bearerToken,
-    );
-
-    return this.createReply(this.describeOrder(order));
-  }
-
-  // Shared helpers
-
-  private extractOrderId(message: string): string | undefined {
-    const parts = message.split(' ');
-
-    return parts.find(
-      (part) =>
-        part.length === 24 &&
-        [...part].every((char) =>
-          '0123456789abcdef'.includes(char.toLowerCase()),
-        ),
-    );
-  }
-
-  private getOrderId(order: ChatOrder): string {
-    return order._id ?? order.id ?? 'unavailable';
   }
 
   private describeOrder(order: ChatOrder): string {
     const identifier = order.orderNumber ?? this.getOrderId(order);
 
-    return `I found ${identifier}. Status: ${order.status ?? 'unavailable'}.`;
+    return `I found ${identifier}. Status: ${
+      order.status ?? 'unavailable'
+    }.`;
+  }
+
+  private getOrderId(order: ChatOrder): string {
+    return order._id ?? order.id ?? 'unavailable';
   }
 
   private createReply(reply: string) {
@@ -240,7 +114,7 @@ private getWords(message: string): string[] {
     }
 
     return this.createReply(
-      'I could not reach the orders service right now. Please try again shortly.',
+      'I could not process your request right now. Please try again shortly.',
     );
   }
 }

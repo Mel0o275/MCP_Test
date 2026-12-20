@@ -10,7 +10,7 @@ import {
 export class McpChatClient {
   constructor(private readonly config: ConfigService) {}
 
-  async callTool<T>(
+  async callTool<T>( // this function is used to call a tool that can be called by the MCP AI model and it takes the name of the tool, the arguments to pass to the tool, and the bearer token to authenticate the request and it returns a promise that resolves to the result of the tool call
     name: string,
     args: Record<string, unknown>,
     bearerToken: string,
@@ -29,7 +29,7 @@ export class McpChatClient {
     });
   }
 
-  async readResource<T>(
+  async readResource<T>( // this function is used to read a resource from the MCP server and it takes the URI of the resource and the bearer token to authenticate the request and it returns a promise that resolves to the result of the resource read
     uri: string,
     bearerToken: string,
   ): Promise<T> {
@@ -40,23 +40,23 @@ export class McpChatClient {
     });
   }
 
-  private async executeWithMcpClient<T>(
+  private async executeWithMcpClient<T>( // this function is used to execute a function with an MCP client and it takes the bearer token to authenticate the request and a function that takes the MCP client as an argument and returns a promise that resolves to the result of the function execution
     bearerToken: string,
     operation: (client: Client) => Promise<T>,
   ): Promise<T> {
     const client = this.createClient();
-    const transport = this.createTransport(bearerToken);
+    const transport = this.createTransport(bearerToken); // transport is a StreamableHTTPClientTransport that is used to send HTTP requests to the MCP server and it is created using the bearer token to authenticate the requests
 
     try {
-      await client.connect(transport);
+      await client.connect(transport); // connect the MCP client to the MCP server using the transport and it returns a promise that resolves when the connection is established
 
-      return await operation(client);
+      return await operation(client); // execute the operation function with the MCP client and it returns a promise that resolves to the result of the operation function execution
     } finally {
-      await client.close().catch(() => undefined);
+      await client.close().catch(() => undefined); // close the MCP client connection and it returns a promise that resolves when the connection is closed and catch any errors that occur during the close operation and ignore them
     }
   }
 
-  private createClient(): Client {
+  private createClient(): Client { // this function is used to create a new instance of the MCP client and it returns a new Client object that is used to communicate with the MCP server
     return new Client({
       name: 'orders-chat-api',
       version: '1.0.0',

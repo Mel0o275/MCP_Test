@@ -18,25 +18,17 @@ export class McpJwtVerifier implements McpTokenVerifier {
         token,
         TokenTypeEnum.TOKEN,
       );
-      const resource = this.config.get<string>(
+      const resource = this.config.get<string>( // resource URL used to validate the token's audience and issuer
         'MCP_RESOURCE_URL',
-        'http://localhost:3000/mcp',
+        'http://localhost:3000/mcp', // Default value if not set in environment variables
       );
-
-      // const expiresAt = verified.verifiedPayload.exp;
-      // if (
-      //   typeof expiresAt !== 'number' ||
-      //   expiresAt <= Math.floor(Date.now() / 1000)
-      // ) {
-      //   return null;
-      // }
 
       return {
         token,
-        clientId: 'orders-api-client',
-        scopes: ['orders:read', 'orders:write'],
+        clientId: 'orders-api-client', // client ID used to validate the token's audience but the different between it and the resource URL is that the client ID is used to validate the token's audience while the resource URL is used to validate the token's audience and issuer
+        scopes: ['orders:read', 'orders:write'], // scopes used to validate the token's scopes which are the permissions granted to the token
         expiresAt: verified.verifiedPayload.exp,
-        resource: new URL(resource),
+        resource: new URL(resource), // resource URL used to validate the token's audience and issuer
         extra: { userId: String(verified.user._id) },
       };
     } catch {

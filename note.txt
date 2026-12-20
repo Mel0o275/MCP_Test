@@ -1,0 +1,10 @@
+We integrated the Google Gemini 3.5 Flash-Lite model because it offers a free tier, and we already have experience working with Google's developer tools.
+
+We used Gemini Function Calling to understand the user's message and select the appropriate MCP tool dynamically, instead of relying on basic `if` conditions or hardcoded rules to determine which tool to execute.
+
+انا عارفه ان ف ال pdf قولت معملتش implement for llm model 
+بس مجاليش نوم :D
+حسيت اني كنت بضحك علي نفسي لو معملتهاش
+
+I hope it's correct and to be honest i used ai to help me speed in writing some code but I understand it at least 80%
+wish me luck in my finals plz 😭

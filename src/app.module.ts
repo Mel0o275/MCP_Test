@@ -7,6 +7,7 @@ import { AuthenticationModule } from './Modules/Authentication/authentication.mo
 import { OrderModule } from './Modules/order/order.module';
 import { OrdersMcpModule } from './Modules/mcp/mcp.module';
 import { ChatModule } from './Modules/chat/chat.module';
+import { GeminiModule } from './Modules/gemini/gemini.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ChatModule } from './Modules/chat/chat.module';
     OrderModule,
     OrdersMcpModule,
     ChatModule,
+    GeminiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
