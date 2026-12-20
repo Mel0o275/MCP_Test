@@ -8,3 +8,6 @@ We used Gemini Function Calling to understand the user's message and select the 
 
 I hope it's correct and to be honest i used ai to help me speed in writing some code but I understand it at least 80%
 wish me luck in my finals plz 😭
+
+GEMINI_API_KEY from: https://aistudio.google.com/api-keys
+Doc: https://docs.cloud.google.com/gemini/platform/models/start?_gl=1*1h617df*_ga*MTA2NDA0MzM2MC4xNzk0ODQyOTUx*_ga_WH2QY8WWF5*czE3OTc3MzM1ODkkbzIkZzEkdDE3OTc3MzM1OTEkajU4JGwwJGgw
